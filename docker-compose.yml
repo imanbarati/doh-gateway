@@ -1,0 +1,10 @@
+services:
+  dnsdist:
+    image: powerdns/dnsdist:latest
+    container_name: doh-gateway
+    restart: unless-stopped
+    ports:
+      - "443:443/tcp"
+    volumes:
+      - ./dnsdist/dnsdist.conf:/etc/dnsdist/dnsdist.conf:ro
+      - ./certs:/etc/dnsdist/certs:ro
