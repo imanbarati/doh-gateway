@@ -1,35 +1,52 @@
 # DNS-over-HTTPS Gateway
 
-A dnsdist-based DoH front end forwarding requests to these DNS resolvers:
+Two deployment options are provided:
+
+- **Cloudflare Worker (automated deployment):** a stateless RFC 8484 DoH relay using an HTTPS DNS upstream. This runs on Cloudflare's edge and does not directly use the three UDP resolver IPs below.
+- **dnsdist self-hosted:** the original gateway configuration using the listed DNS resolvers.
+
+## Cloudflare Workers deploy
+
+1. Create a Cloudflare API token with Workers Scripts edit permission (scope it to the account).
+2. In GitHub repository settings, add Actions secrets:
+   - `CLOUDFLARE_API_TOKEN`
+   - `CLOUDFLARE_ACCOUNT_ID`
+3. Push to `main` or manually run the Deploy Cloudflare Worker workflow in Actions.
+4. Cloudflare's default Worker hostname will be `https://doh-gateway.<your-subdomain>.workers.dev/dns-query`. Replace the account subdomain with your actual Workers subdomain.
+
+The Worker accepts RFC 8484 DNS requests using POST (`application/dns-message`) and GET (`?dns=` base64url encoding). Its HTTPS upstream defaults to `https://cloudflare-dns.com/dns-query`. The upstream may be changed in `wrangler.toml`.
+
+## Test
+
+Once deployed, replace the URL below with your Worker URL:
+
+```sh
+curl -sS -H 'accept: application/dns-message' \
+  'https://YOUR-WORKER.workers.dev/dns-query?dns=AAABAAABAAAAAAAAB2V4YW1wbGUDY29tAAABAAE'
+```
+
+This simple curl example sends a DNS wire-format query and expects an RFC 8484 binary response. For reliable tests, use a DoH client or DNS query tool that supports RFC 8484.
+
+## Iran censorship testing
+
+A successful deployment and DNS response from an external test location does **not** demonstrate that the endpoint is reachable or effective on Iranian networks. Testing should be done from multiple Iranian ISPs and mobile/fixed networks, comparing:
+- HTTPS reachability to the Worker hostname
+- DNS query success and response consistency
+- HTTPS/TLS failures, timeouts, or filtering behavior
+
+Do not treat this as a guarantee of censorship circumvention; network filtering and Cloudflare reachability vary over time and by ISP.
+
+## Original upstream resolver IPs
+
+The dnsdist configuration uses:
 
 - 185.55.224.24
 - 185.55.226.26
 - 185.55.225.25
 
-## Endpoint
+Cloudflare Workers do not provide general-purpose outbound UDP sockets for forwarding conventional DNS packets directly to these IPs. The Worker relay therefore uses an HTTPS DoH upstream instead.
 
-After deploying with a domain and TLS certificate, use:
+## Self-hosted dnsdist
 
-`https://YOUR_DOMAIN/dns-query`
+Use the existing `docker-compose.yml` and `dnsdist/dnsdist.conf` files, TLS certificates, and deployment instructions.
 
-## Deploy
-
-1. Set a DNS A record for your domain to your server's public IP.
-2. Obtain a valid TLS certificate for that domain.
-3. Put certificate and key at `certs/fullchain.pem` and `certs/privkey.pem`.
-4. Replace `YOUR_DOMAIN` in the config if needed.
-5. Run `docker compose up -d`.
-
-Open TCP port 443. Do not expose an unauthenticated management interface. Consider abuse controls before making a public resolver.
-
-## Client configuration
-
-Use `https://YOUR_DOMAIN/dns-query` as the DNS-over-HTTPS endpoint.
-
-## Test
-
-Use a DoH-capable client, or curl with an RFC 8484 DNS message and the appropriate content type. See RFC 8484.
-
-## Upstream servers
-
-dnsdist forwards to the configured upstreams and can balance/monitor them. Verify upstream availability from the host before deployment.
