@@ -1,0 +1,6 @@
+name = "doh-gateway"
+main = "src/index.js"
+compatibility_date = "2026-11-27"
+
+[vars]
+UPSTREAM_URL = "https://cloudflare-dns.com/dns-query"
